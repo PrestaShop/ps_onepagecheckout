@@ -28,8 +28,10 @@ if (!$) {
 const CONTAINER_SELECTOR = OPC_SELECTORS.opc.paymentMethods;
 const CHECKOUT_FORM_SELECTOR = OPC_SELECTORS.opc.checkout;
 const URL_KEY = 'paymentMethods';
+const CONDITIONS_CONTAINER_SELECTOR = '.js-opc-conditions-to-approve';
 let fetchGeneration = 0;
 let lastFetchedPaymentListDom = null;
+let lastFetchedConditionsHtml = null;
 function setPaymentOptionsState(state) {
   const container = document.querySelector(CONTAINER_SELECTOR);
 
@@ -48,6 +50,24 @@ function refreshPaymentOptionsState() {
   container.dataset.opcPaymentMethodsState = container.querySelector(OPC_SELECTORS.inputs.paymentOption)
     ? OPC_OPTION_LIST_STATE.AVAILABLE
     : OPC_OPTION_LIST_STATE.EMPTY;
+}
+
+// The conditions to approve can depend on the address (termsAndConditions hook): re-render them with each
+// payment refresh so they match what the submit validates, keeping the boxes already ticked.
+function refreshConditionsToApprove(conditionsHtml) {
+  const container = document.querySelector(CONDITIONS_CONTAINER_SELECTOR);
+
+  if (!(container instanceof HTMLElement) || typeof conditionsHtml !== 'string' || conditionsHtml === lastFetchedConditionsHtml) {
+    return;
+  }
+
+  const checkedNames = Array.from(container.querySelectorAll('input[type="checkbox"]:checked')).map((input) => input.name);
+
+  container.innerHTML = conditionsHtml;
+  lastFetchedConditionsHtml = conditionsHtml;
+  container.querySelectorAll('input[type="checkbox"]').forEach((input) => {
+    input.checked = checkedNames.includes(input.name);
+  });
 }
 
 function getTemplateHtml(templateId) {
@@ -286,6 +306,8 @@ function fetchPaymentMethods() {
 
         return;
       }
+
+      refreshConditionsToApprove(response.conditions_html);
 
       const responsePaymentHtml = response.payment_html || '';
 

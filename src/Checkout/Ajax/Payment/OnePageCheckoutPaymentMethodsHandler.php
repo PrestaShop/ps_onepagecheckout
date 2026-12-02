@@ -9,15 +9,18 @@ class OnePageCheckoutPaymentMethodsHandler
     private \Context $context;
     private \PaymentOptionsFinder $paymentOptionsFinder;
     private PaymentSelectionKeyBuilder $selectionKeyBuilder;
+    private ?\ConditionsToApproveFinder $conditionsToApproveFinder;
 
     public function __construct(
         \Context $context,
         ?\PaymentOptionsFinder $paymentOptionsFinder = null,
         ?PaymentSelectionKeyBuilder $selectionKeyBuilder = null,
+        ?\ConditionsToApproveFinder $conditionsToApproveFinder = null,
     ) {
         $this->context = $context;
         $this->paymentOptionsFinder = $paymentOptionsFinder ?? new \PaymentOptionsFinder();
         $this->selectionKeyBuilder = $selectionKeyBuilder ?? new PaymentSelectionKeyBuilder();
+        $this->conditionsToApproveFinder = $conditionsToApproveFinder;
     }
 
     /**
@@ -79,6 +82,9 @@ class OnePageCheckoutPaymentMethodsHandler
                 'is_free' => $isFree,
                 'selected_payment_module' => $selectedPaymentModule,
                 'selected_payment_selection_key' => $selectedPaymentSelectionKey,
+                // Conditions may depend on the address (termsAndConditions hook): they are refreshed with the
+                // payment options, and must match what the submit validates.
+                'conditions_to_approve' => $this->getConditionsToApproveFinder()->getConditionsToApproveForTemplate(),
                 // Authoritative country for the front re-sync: $resolvedCountry handles the
                 // inline-typed address case (not yet persisted on the cart), unlike the cart-derived
                 // fallback computed centrally in AbstractOpcJsonFrontController::initContent().
@@ -88,6 +94,15 @@ class OnePageCheckoutPaymentMethodsHandler
         } finally {
             $this->context->country = $originalCountry;
         }
+    }
+
+    private function getConditionsToApproveFinder(): \ConditionsToApproveFinder
+    {
+        if (null === $this->conditionsToApproveFinder) {
+            $this->conditionsToApproveFinder = new \ConditionsToApproveFinder($this->context, $this->context->getTranslator());
+        }
+
+        return $this->conditionsToApproveFinder;
     }
 
     /**

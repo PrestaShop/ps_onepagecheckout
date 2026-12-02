@@ -46,24 +46,11 @@
 
 <div class="one-page-checkout__footer">
   {* ===== Terms & conditions ===== *}
-  {if $conditions_to_approve|count}
-    <form id="conditions-to-approve" class="js-conditions-to-approve mt-3" method="GET">
-    {foreach from=$conditions_to_approve item="condition" key="condition_name"}
-      <div class="form-check">
-        <input id="conditions_to_approve[{$condition_name}]"
-               name="conditions_to_approve[{$condition_name}]"
-               required
-               type="checkbox"
-               value="1"
-               class="form-check-input"
-        >
-        <label class="js-terms form-check-label" for="conditions_to_approve[{$condition_name}]">
-          {$condition nofilter}
-        </label>
-      </div>
-    {/foreach}
-    </form>
-  {/if}
+  <div class="js-opc-conditions-to-approve">
+    {include file='module:ps_onepagecheckout/views/templates/front/checkout/_partials/one-page-checkout/conditions-to-approve.tpl'
+      conditions_to_approve=$conditions_to_approve
+    }
+  </div>
 
   {hook h='displayCheckoutBeforeConfirmation'}
 
