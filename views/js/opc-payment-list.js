@@ -28,7 +28,6 @@ if (!$) {
 const CONTAINER_SELECTOR = OPC_SELECTORS.opc.paymentMethods;
 const CHECKOUT_FORM_SELECTOR = OPC_SELECTORS.opc.checkout;
 const URL_KEY = 'paymentMethods';
-const CONDITIONS_CONTAINER_SELECTOR = '.js-opc-conditions-to-approve';
 let fetchGeneration = 0;
 let lastFetchedPaymentListDom = null;
 let lastFetchedConditionsHtml = null;
@@ -55,7 +54,7 @@ function refreshPaymentOptionsState() {
 // The conditions to approve can depend on the address (termsAndConditions hook): re-render them with each
 // payment refresh so they match what the submit validates, keeping the boxes already ticked.
 function refreshConditionsToApprove(conditionsHtml) {
-  const container = document.querySelector(CONDITIONS_CONTAINER_SELECTOR);
+  const container = document.querySelector(OPC_SELECTORS.opc.conditionsToApprove);
 
   if (!(container instanceof HTMLElement) || typeof conditionsHtml !== 'string' || conditionsHtml === lastFetchedConditionsHtml) {
     return;
