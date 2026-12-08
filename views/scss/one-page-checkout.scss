@@ -14,11 +14,17 @@ $component-name: one-page-checkout;
 
 @import "opc-form-fields-row";
 
-.#{$component-name} {
+// The payment section and the footer are rendered after #opc-form (no nested payment forms),
+// so they need the form's right gutter too, or they come out wider than the blocks above.
+.#{$component-name},
+.js-opc-payment-section,
+.#{$component-name}__footer {
   @include media-breakpoint-up(lg) {
     padding-right: 2em;
   }
+}
 
+.#{$component-name} {
   &__section {
     padding-top: 1em;
     padding-bottom: 1em;
@@ -70,6 +76,36 @@ $component-name: one-page-checkout;
 
 .opc-payment-methods-wrapper {
   min-height: 6rem;
+}
+
+.opc-express-checkout {
+  margin-bottom: 1.5rem;
+
+  &__buttons {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+
+  &__separator {
+    display: flex;
+    align-items: center;
+    margin-top: 1rem;
+    color: var(--bs-secondary-color);
+
+    &::before,
+    &::after {
+      content: "";
+      flex: 1;
+      border-top: 1px solid var(--bs-border-color);
+    }
+  }
+
+  &__separator-label {
+    padding: 0 0.75rem;
+    text-transform: uppercase;
+    font-size: 0.875rem;
+  }
 }
 
 // Gate module-provided binary payment blocks (displayPaymentByBinaries output) in lockstep with the

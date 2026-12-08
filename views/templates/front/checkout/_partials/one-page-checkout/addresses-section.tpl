@@ -7,6 +7,7 @@
 {include file='module:ps_onepagecheckout/views/templates/front/checkout/_partials/one-page-checkout/address-modal.tpl'
 modal_id='modal-delivery'
 formFields=$deliveryFields
+fieldRows=$deliveryFieldRows
 title_new={l s='New delivery address' d='Modules.Onepagecheckout.Shop'}
 title_edit={l s='Edit delivery address' d='Modules.Onepagecheckout.Shop'}
 address_type='delivery'
@@ -17,6 +18,7 @@ prefix=''
 {include file='module:ps_onepagecheckout/views/templates/front/checkout/_partials/one-page-checkout/address-modal.tpl'
 modal_id='modal-invoice'
 formFields=$invoiceFields
+fieldRows=$invoiceFieldRows
 title_new={l s='New billing address' d='Modules.Onepagecheckout.Shop'}
 title_edit={l s='Edit billing address' d='Modules.Onepagecheckout.Shop'}
 address_type='invoice'
@@ -80,6 +82,7 @@ prefix='invoice_'
       <div id="opc-delivery-address-fields" class="{if $_addresses_count > 0}d-none{/if}">
         {include file='module:ps_onepagecheckout/views/templates/front/checkout/_partials/one-page-checkout/address-fields.tpl'
           formFields=$deliveryFields
+          fieldRows=$deliveryFieldRows
           prefix=''
         }
       </div>
@@ -118,6 +121,7 @@ prefix='invoice_'
 
         {include file='module:ps_onepagecheckout/views/templates/front/checkout/_partials/one-page-checkout/address-fields.tpl'
           formFields=$invoiceFields
+          fieldRows=$invoiceFieldRows
           prefix='invoice_'
         }
       </div>
