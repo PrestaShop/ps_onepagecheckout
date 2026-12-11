@@ -7,7 +7,9 @@ jobs:
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        node-version: ['20']
+        # Node range supported by modules that build JS (PrestaShop/PrestaShop#41648):
+        # 16 (PS 8.2), 20 (PS 9.1 / 9.2), 26 (PS develop)
+        node-version: ['16', '20', '26']
     steps:
       - name: Checkout
         uses: actions/checkout@v5
