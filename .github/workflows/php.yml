@@ -57,37 +57,32 @@ jobs:
           echo "Latest PrestaShop release: ${version}"
           echo "version=${version}" >> "$GITHUB_OUTPUT"
 
+  # Run PHPStan against every PrestaShop version the module supports (ps_versions_compliancy min 9.2.0)
   phpstan:
-    name: PHPStan
-    needs: prestashop
+    name: PHPStan (PHP 8.1 - 8.5)
     runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        presta_version: ['9.2.x', 'develop']
+        php_version: ['8.1', '8.5']
+      fail-fast: false
     steps:
-      - name: Setup PHP
-        uses: shivammathur/setup-php@v2
-        with:
-          php-version: '8.1'
-
-      - name: Checkout
-        uses: actions/checkout@v5
-
-      - name: Checkout PrestaShop core ${{ needs.prestashop.outputs.version }}
+      - name: Checkout repository
         uses: actions/checkout@v5
         with:
-          repository: PrestaShop/PrestaShop
-          ref: ${{ needs.prestashop.outputs.version }}
-          path: prestashop-core
+          path: ${{ github.event.repository.name }}
 
-      - name: Install PrestaShop core dependencies
-        working-directory: prestashop-core
-        run: composer install --no-interaction --prefer-dist
-
-      - name: Install dependencies
-        run: composer install
-
-      - name: Execute PHPStan on PrestaShop ${{ needs.prestashop.outputs.version }}
-        env:
-          PS_ROOT_DIR_HOST: ${{ github.workspace }}/prestashop-core
-        run: ./tests/php/phpstan.sh latest
+      - name: Run PHPStan
+        uses: PrestaShop/.github/.github/actions/php-ci/phpstan@master
+        with:
+          php-version: ${{ matrix.php_version }}
+          presta-version: ${{ matrix.presta_version }}
+          module-name: ${{ github.event.repository.name }}
+          phpstan-level: '5'
+          phpstan-config: tests/php/phpstan/phpstan-${{ matrix.presta_version }}.neon
+          # phpstan.neon already carries the php-dev-tools bootstrap and stubs, after the
+          # theme constants the PrestaShop bootstrap needs, so the extension is not merged twice.
+          phpstan-config-merge: 'false'
 
   unit-tests:
     name: Unit tests
