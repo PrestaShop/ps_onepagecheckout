@@ -197,7 +197,8 @@ class OnePageCheckoutSubmitProcessor
                 'completed' => &$isComplete,
             ];
             ($this->moduleStepHookRunner)($currentDeliveryOption['external_module_name'], $hookParameters);
-
+            // A module sets "completed" to false through the reference in the hook parameters.
+            /** @var bool $isComplete */
             if (!$isComplete) {
                 $this->validationErrors['shipping'] = [
                     'delivery_option' => $this->getModuleShippingErrors($controllerErrorsBeforeHook),
@@ -213,9 +214,7 @@ class OnePageCheckoutSubmitProcessor
      */
     private function getControllerErrors(): array
     {
-        $errors = $this->context->controller->errors ?? [];
-
-        return is_array($errors) ? $errors : [];
+        return $this->context->controller->errors ?? [];
     }
 
     /**
