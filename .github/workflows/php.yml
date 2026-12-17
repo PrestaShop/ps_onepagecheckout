@@ -6,7 +6,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
-        uses: actions/checkout@v5
+        uses: actions/checkout@v7
 
       - name: PHP syntax checker 8.1
         uses: prestashop/github-action-php-lint/8.1@master
@@ -24,7 +24,7 @@ jobs:
           php-version: '8.1'
 
       - name: Checkout
-        uses: actions/checkout@v5
+        uses: actions/checkout@v7
 
       - name: Install dependencies
         run: composer install
@@ -68,7 +68,7 @@ jobs:
       fail-fast: false
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v5
+        uses: actions/checkout@v7
         with:
           path: ${{ github.event.repository.name }}
 
@@ -95,10 +95,10 @@ jobs:
           php-version: '8.1'
 
       - name: Checkout
-        uses: actions/checkout@v5
+        uses: actions/checkout@v7
 
       - name: Checkout PrestaShop core ${{ needs.prestashop.outputs.version }}
-        uses: actions/checkout@v5
+        uses: actions/checkout@v7
         with:
           repository: PrestaShop/PrestaShop
           ref: ${{ needs.prestashop.outputs.version }}
@@ -124,10 +124,10 @@ jobs:
           php-version: '8.1'
 
       - name: Checkout
-        uses: actions/checkout@v5
+        uses: actions/checkout@v7
 
       - name: Checkout PrestaShop core ${{ needs.prestashop.outputs.version }}
-        uses: actions/checkout@v5
+        uses: actions/checkout@v7
         with:
           repository: PrestaShop/PrestaShop
           ref: ${{ needs.prestashop.outputs.version }}

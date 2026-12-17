@@ -55,7 +55,7 @@ jobs:
       NOTES_START_TAG: ${{ inputs.notes_start_tag }}
     steps:
       - name: Checkout release source
-        uses: actions/checkout@v5
+        uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
