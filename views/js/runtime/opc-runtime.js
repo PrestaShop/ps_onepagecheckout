@@ -1,5 +1,6 @@
 import {OPC_EVENTS} from '../events';
 import OPC_SELECTORS from '../selectors';
+import {getPayableTotalValue} from './opc-pay-amount.mjs';
 
 export const AJAX_READY_STATE_DONE = 4;
 export const AJAX_STATUS_ABORT = 'abort';
@@ -150,9 +151,7 @@ export function updateCartSummary(preview, totals) {
 export function updatePayAmount(totals) {
   const prestashop = window.prestashop || null;
 
-  const totalValue = totals && typeof totals === 'object'
-    ? (totals.total && totals.total.value) || (totals.total_including_tax && totals.total_including_tax.value) || ''
-    : '';
+  const totalValue = getPayableTotalValue(totals);
   const configuredPayAmountSelector = prestashop && prestashop.selectors
     && prestashop.selectors.opc
     && prestashop.selectors.opc.payAmount
