@@ -7,6 +7,9 @@
  * One Page Checkout - Layout
  *}
 
+{* Module hooks that may print their own <form> are rendered outside #opc-form: a nested form would close it early. *}
+{hook h='displayPersonalInformationTop' customer=$customer}
+
 <form id="opc-form" class="one-page-checkout" method="POST" action="{$urls.pages.order}" data-ps-action="form-validation">
   {include file='_partials/form-errors.tpl' errors=$errors['']}
   {include file='_partials/form-errors.tpl' errors=$validation_error_messages|default:[]}
@@ -36,6 +39,15 @@
 
 </form>
 
+{capture name="address_selector_bottom"}{hook h='displayAddressSelectorBottom'}{/capture}
+{if $smarty.capture.address_selector_bottom}
+  {block name='address_selector_bottom'}
+    <div class="address-selector-bottom mt-3">
+      {$smarty.capture.address_selector_bottom nofilter}
+    </div>
+  {/block}
+{/if}
+
 {* Payment section is rendered outside the main form to avoid nested payment forms. *}
 {include file='module:ps_onepagecheckout/views/templates/front/checkout/_partials/one-page-checkout/payment-section.tpl'
   payment_options=$payment_options|default:[]
@@ -46,24 +58,11 @@
 
 <div class="one-page-checkout__footer">
   {* ===== Terms & conditions ===== *}
-  {if $conditions_to_approve|count}
-    <form id="conditions-to-approve" class="js-conditions-to-approve mt-3" method="GET">
-    {foreach from=$conditions_to_approve item="condition" key="condition_name"}
-      <div class="form-check">
-        <input id="conditions_to_approve[{$condition_name}]"
-               name="conditions_to_approve[{$condition_name}]"
-               required
-               type="checkbox"
-               value="1"
-               class="form-check-input"
-        >
-        <label class="js-terms form-check-label" for="conditions_to_approve[{$condition_name}]">
-          {$condition nofilter}
-        </label>
-      </div>
-    {/foreach}
-    </form>
-  {/if}
+  <div class="js-opc-conditions-to-approve">
+    {include file='module:ps_onepagecheckout/views/templates/front/checkout/_partials/one-page-checkout/conditions-to-approve.tpl'
+      conditions_to_approve=$conditions_to_approve
+    }
+  </div>
 
   {hook h='displayCheckoutBeforeConfirmation'}
 

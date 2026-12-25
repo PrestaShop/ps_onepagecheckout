@@ -17,6 +17,7 @@ const OPC_SELECTORS = {
     billingList: '#opc-billing-address-content-list',
     useSameAddress: '[name="use_same_address"]',
     checkoutFooter: '.one-page-checkout__footer',
+    conditionsToApprove: '.js-opc-conditions-to-approve',
     contactSection: '.js-opc-contact-section',
     addressRadio: '.js-opc-address-radio',
     addressItem: '.opc-address-item',
