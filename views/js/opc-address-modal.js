@@ -890,15 +890,17 @@ function rememberSelectedSavedAddressBeforeCreate(radioName) {
     return;
   }
 
-  const previousSelection = getSelectedSavedAddress(listSelector, radioName);
+  // Clicking the radio itself (or reaching it with the arrow keys) moves the checked state before the click
+  // event: the card still highlighted is then the one holding the previous choice.
+  const previousAddressId = getSelectedSavedAddress(listSelector, radioName).idAddress
+    || String($(listSelector).find(`${OPC_SELECTORS.opc.addressItem}.selected`).first().attr('data-id-address') || '');
 
-  clearRememberedSelection($modal);
-
-  if (!previousSelection.idAddress) {
+  // A click on the label is followed by a click on its radio: keep what the first one remembered.
+  if (!previousAddressId) {
     return;
   }
 
-  $modal.attr(RESTORE_SELECTION_ID_ATTRIBUTE, previousSelection.idAddress);
+  $modal.attr(RESTORE_SELECTION_ID_ATTRIBUTE, previousAddressId);
   $modal.attr(RESTORE_SELECTION_RADIO_NAME_ATTRIBUTE, radioName);
 }
 
@@ -1430,11 +1432,11 @@ $(document).on('click', OPC_SELECTORS.opc.addressItem, (event) => {
     return;
   }
 
-  if (!$radio.is(':checked')) {
-    if (String($radio.val() || '') === 'new_address') {
-      rememberSelectedSavedAddressBeforeCreate(String($radio.attr('name') || ''));
-    }
+  if (String($radio.val() || '') === 'new_address') {
+    rememberSelectedSavedAddressBeforeCreate(String($radio.attr('name') || ''));
+  }
 
+  if (!$radio.is(':checked')) {
     $radio.prop('checked', true).trigger('change');
 
     return;
