@@ -16,7 +16,6 @@
     <div
       class="opc-address-item d-flex p-2 border{if $address@first} rounded-top{/if}{if $is_address_selected} border-primary z-1 selected{/if}"
       {if !$address@first}style="margin-top: -1px;"{/if}
-      role="button"
       data-id-address="{$_address_id}"
     >
       <div class="form-check mb-2">
@@ -102,7 +101,6 @@
     <div
       class="opc-address-item d-flex p-2 border rounded-bottom"
       style="margin-top: -1px;"
-      role="button"
       data-bs-toggle="modal"
       data-type="create"
       data-bs-target="{if $prefix == 'invoice_'}#modal-invoice{else}#modal-delivery{/if}"
