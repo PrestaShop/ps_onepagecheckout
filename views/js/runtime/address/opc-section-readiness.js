@@ -99,6 +99,14 @@ export function fillAwaitingAddressFields($container) {
     return;
   }
 
+  // The template names the delivery address: name the billing one when its fields are the missing ones.
+  if (reason === 'incomplete-billing-address' && messageTarget.length) {
+    messageTarget.text(getConfiguredOpcMessage(
+      'awaitingBillingAddress',
+      'Complete your billing address above to see the delivery and payment options.',
+    ));
+  }
+
   if (!fieldsTarget.length) {
     return;
   }

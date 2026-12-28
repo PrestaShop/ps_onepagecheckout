@@ -338,6 +338,7 @@ class Ps_Onepagecheckout extends Module
                 'addressFieldsLoadFailed' => $this->trans('Unable to load address fields.', [], 'Modules.Onepagecheckout.Shop'),
                 'addressFieldsInvalid' => $this->trans('Please correct the highlighted address fields.', [], 'Modules.Onepagecheckout.Shop'),
                 'awaitingAddressMissingFields' => $this->trans('Still needed:', [], 'Modules.Onepagecheckout.Shop'),
+                'awaitingBillingAddress' => $this->trans('Complete your billing address above to see the delivery and payment options.', [], 'Modules.Onepagecheckout.Shop'),
                 'awaitingAddressNeedsContact' => $this->trans('Enter your email address above to see the delivery and payment options.', [], 'Modules.Onepagecheckout.Shop'),
                 'awaitingAddressNeedsConsent' => $this->trans('Please accept the required terms above to see the delivery and payment options.', [], 'Modules.Onepagecheckout.Shop'),
                 'invalidEmail' => $this->trans('Please enter a valid email address.', [], 'Modules.Onepagecheckout.Shop'),
