@@ -56,6 +56,10 @@ $component-name: one-page-checkout;
     }
   }
 
+  .opc-address-item {
+    cursor: pointer;
+  }
+
   .opc-address-item .form-check-input,
   .opc-address-item .form-check-label {
     cursor: pointer;

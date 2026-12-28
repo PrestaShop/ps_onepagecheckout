@@ -8,7 +8,7 @@
   class="modal fade"
   tabindex="-1"
   role="dialog"
-  aria-labelledby="address-modal-title"
+  aria-labelledby="{$modal_id}-title"
   aria-hidden="true"
   data-title-new="{$title_new}"
   data-title-edit="{$title_edit}"
@@ -16,8 +16,8 @@
   <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable" role="document">
     <div class="modal-content address-form-container">
       <div class="modal-header pb-2">
-        <h2 class="mb-0">{$title_new}</h2>
-        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+        <h2 id="{$modal_id}-title" class="mb-0">{$title_new}</h2>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="{l s='Close' d='Modules.Onepagecheckout.Shop'}"></button>
       </div>
       <hr>
       <div class="modal-body">
