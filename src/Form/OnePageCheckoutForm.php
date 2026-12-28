@@ -110,13 +110,9 @@ class OnePageCheckoutForm extends \AbstractForm
             ;
         } elseif ($this->address) { // @phpstan-ignore elseif.alwaysTrue (defensive fallback when formatter country differs)
             $country = $this->formatter->getCountry();
-        } elseif (
-            \Tools::isCountryFromBrowserAvailable()
-            && \Country::getByIso($countryIsoCode = \Tools::getCountryIsoCodeFromHeader(), true)
-        ) {
-            $country = new \Country((int) \Country::getByIso($countryIsoCode, true), \Language::getIdByIso($countryIsoCode));
         } else {
-            $country = new \Country((int) \Configuration::get('PS_COUNTRY_DEFAULT'), $this->language->id);
+            // Same rule as the core CustomerAddressForm: the context country, either the default or the geolocated one.
+            $country = $this->context->country;
         }
 
         $this->formatter->setCountry($country);

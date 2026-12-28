@@ -78,6 +78,7 @@ class OnePageCheckoutFormTest extends TestCase
 
         $this->context = new LightweightContext();
         $this->context->customer = new LightweightCustomer();
+        $this->context->country = $defaultCountry;
     }
 
     public function testItCreatesGuestCustomerWhenEmailAndRequiredCheckboxesAreValid(): void
@@ -935,6 +936,56 @@ class OnePageCheckoutFormTest extends TestCase
 
         self::assertSame('21', (string) $form->getValue('id_country'));
         self::assertSame('21', (string) $form->getValue('invoice_id_country'));
+    }
+
+    public function testFillWithPreselectsTheContextCountryWhateverTheBrowserLanguage(): void
+    {
+        $contextCountry = CheckoutTestFixtures::country();
+        $contextCountry->id = self::DEFAULT_COUNTRY_ID;
+        $this->context->country = $contextCountry;
+        $selectedCountry = null;
+
+        $formatter = $this->getMockBuilder(OnePageCheckoutFormatter::class)
+            ->disableOriginalConstructor()
+            ->onlyMethods(['getFormat', 'getCountry', 'setCountry', 'setInvoiceCountry', 'getFieldGroup'])
+            ->getMock()
+        ;
+        $formatter->method('getFormat')->willReturnCallback([$this, 'getGuestInitFields']);
+        $formatter->method('getCountry')->willReturn($contextCountry);
+        $formatter->method('getFieldGroup')->willReturnCallback([$this, 'getFieldGroupForTest']);
+        $formatter
+            ->method('setCountry')
+            ->willReturnCallback(static function (\Country $country) use (&$selectedCountry, $formatter): OnePageCheckoutFormatter {
+                $selectedCountry = $country;
+
+                return $formatter;
+            })
+        ;
+
+        $form = new TestableOnePageCheckoutForm(
+            $this->createMock(\Smarty::class),
+            $this->context,
+            CheckoutTestFixtures::language(1),
+            $this->translator,
+            $formatter,
+            $this->customerPersister,
+            $this->addressPersister
+        );
+
+        $previousHeader = $_SERVER['HTTP_ACCEPT_LANGUAGE'] ?? null;
+        $_SERVER['HTTP_ACCEPT_LANGUAGE'] = 'en-US,en;q=0.9';
+
+        try {
+            $form->fillWith(['email' => 'customer@example.com']);
+        } finally {
+            if ($previousHeader === null) {
+                unset($_SERVER['HTTP_ACCEPT_LANGUAGE']);
+            } else {
+                $_SERVER['HTTP_ACCEPT_LANGUAGE'] = $previousHeader;
+            }
+        }
+
+        self::assertSame($contextCountry, $selectedCountry);
     }
 
     public function testFillWithKeepsHydratedCountryWhenSavedAddressSubmitOmitsCountry(): void
