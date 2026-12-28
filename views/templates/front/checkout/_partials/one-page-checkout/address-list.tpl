@@ -118,7 +118,11 @@
       </div>
       <div class="flex-grow-1">
         <label class="form-check-label" for="opc-new-{if $prefix == 'invoice_'}invoice{else}delivery{/if}-address">
-          {l s='Use a different delivery address' d='Modules.Onepagecheckout.Shop'}
+          {if $prefix == 'invoice_'}
+            {l s='Use a different billing address' d='Modules.Onepagecheckout.Shop'}
+          {else}
+            {l s='Use a different delivery address' d='Modules.Onepagecheckout.Shop'}
+          {/if}
         </label>
       </div>
     </div>
