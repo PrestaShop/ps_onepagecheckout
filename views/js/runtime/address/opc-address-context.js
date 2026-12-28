@@ -447,6 +447,7 @@ export function isBuyerIdentified() {
 
 // Why a section is still gated, so the awaiting-address hint can be actionable instead of generic:
 //  - 'incomplete-address': required fields are still empty → list them.
+//  - 'incomplete-billing-address': same, for a separate billing address (the delivery one is usable).
 //  - 'awaiting-identity':  the address is complete but the guest has no identity yet → point them at
 //                          the contact step (their email) rather than spinning an endless loader.
 //  - 'pending':            complete & identified, the persist/validation is still settling.
@@ -471,7 +472,8 @@ export function getAwaitingAddressHint() {
   const labels = getAwaitingAddressFieldLabels();
 
   if (labels.length) {
-    return {reason: 'incomplete-address', labels};
+    // Same precedence as the labels: once the delivery address is usable, they come from the billing one.
+    return {reason: hasUsableDeliveryAddress() ? 'incomplete-billing-address' : 'incomplete-address', labels};
   }
 
   // Complete but rejected: the fields are filled, so "complete your address" would be misleading.
