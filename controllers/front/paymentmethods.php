@@ -28,7 +28,11 @@ class Ps_OnepagecheckoutPaymentMethodsModuleFrontController extends Ps_Onepagech
                     'selected_payment_selection_key' => $response['selected_payment_selection_key'] ?? '',
                 ]
             );
-            unset($response['payment_options']);
+            $response['conditions_html'] = $this->renderModuleTemplate(
+                'checkout/_partials/one-page-checkout/conditions-to-approve',
+                ['conditions_to_approve' => $response['conditions_to_approve'] ?? []]
+            );
+            unset($response['payment_options'], $response['conditions_to_approve']);
         }
 
         return $response;

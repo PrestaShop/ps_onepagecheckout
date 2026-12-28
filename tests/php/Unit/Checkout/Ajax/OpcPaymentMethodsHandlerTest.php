@@ -62,7 +62,13 @@ class OpcPaymentMethodsHandlerTest extends TestCase
             ],
         ]);
 
-        $handler = new OnePageCheckoutPaymentMethodsHandler($context, $finder);
+        $conditionsFinder = $this->createMock(\ConditionsToApproveFinder::class);
+        $conditionsFinder->expects($this->once())->method('getConditionsToApproveForTemplate')->willReturn([
+            'terms-and-conditions' => 'I agree to the terms of service',
+            'terms-and-conditions-test' => 'Country-specific condition',
+        ]);
+
+        $handler = new OnePageCheckoutPaymentMethodsHandler($context, $finder, null, $conditionsFinder);
         $response = $handler->handle();
 
         self::assertTrue($response['success']);
@@ -71,6 +77,10 @@ class OpcPaymentMethodsHandlerTest extends TestCase
         self::assertSame('ps_wirepayment', $response['payment_options']['ps_wirepayment'][0]['module_name']);
         self::assertNotSame('', $response['payment_options']['ps_wirepayment'][0]['selection_key']);
         self::assertFalse($response['is_free']);
+        self::assertSame(
+            ['terms-and-conditions', 'terms-and-conditions-test'],
+            array_keys($response['conditions_to_approve'])
+        );
     }
 
     public function testItReturnsStructuredErrorWhenCartIsMissing(): void
