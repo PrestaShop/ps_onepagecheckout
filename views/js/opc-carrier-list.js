@@ -12,7 +12,9 @@ import {
   updateCartSummary,
 } from './runtime/opc-runtime';
 import {
+  collectBillingAddressContext,
   collectVisibleAddressContext,
+  DELIVERY_ADDRESS_CONTEXT_FIELDS,
   getPersistedInlineAddressId,
   getSelectedAddressId,
   getUseSameAddressValue,
@@ -91,6 +93,12 @@ function setCarrierOptionsState(state) {
   }
 
   syncOrderOptionsVisibility(state);
+}
+
+function getCarrierOptionsState() {
+  const container = document.querySelector(CONTAINER_SELECTOR);
+
+  return container instanceof HTMLElement ? container.dataset.opcCarriersState : '';
 }
 
 function refreshCarrierOptionsState() {
@@ -289,11 +297,7 @@ function resolvePendingCountryChangeAfterPersist(response) {
 const carrierReadiness = createSectionReadiness({
   getContainer: () => $(CONTAINER_SELECTOR),
   isReady: isCarrierSectionReady,
-  getState: () => {
-    const container = document.querySelector(CONTAINER_SELECTOR);
-
-    return container instanceof HTMLElement ? container.dataset.opcCarriersState : '';
-  },
+  getState: getCarrierOptionsState,
   renderAwaiting: renderCarrierAwaitingAddress,
   showLoading: showCarrierLoading,
   fetch: () => fetchCarriers(),
@@ -578,13 +582,35 @@ $('body').on(
   }
 );
 
+function getCarrierAddressContext() {
+  return JSON.stringify({
+    ...collectVisibleAddressContext(document, OPC_SELECTORS.opc.deliveryFields, DELIVERY_ADDRESS_CONTEXT_FIELDS),
+    ...collectBillingAddressContext(document),
+  });
+}
+
+let persistedCarrierAddressContext = getCarrierAddressContext();
+
 prestashop.on(OPC_EVENTS.opcAddressPersisted, (response) => {
   syncSelectedDeliveryAddressContext();
+
+  const previousCarrierAddressContext = persistedCarrierAddressContext;
+  if (response && response.address_persisted) {
+    persistedCarrierAddressContext = getCarrierAddressContext();
+  }
 
   // A deferred inline country change resolves here — but only a SUCCESSFUL persist reveals; a rejected
   // intermediate autosave stays awaiting so a later valid persist reveals via refreshReadiness below.
   if (pendingCountryChangeRefresh) {
     resolvePendingCountryChangeAfterPersist(response);
+    return;
+  }
+
+  if (
+    persistedCarrierAddressContext !== previousCarrierAddressContext
+    && getCarrierOptionsState() === OPC_OPTION_LIST_STATE.AVAILABLE
+  ) {
+    fetchCarriers();
     return;
   }
 
