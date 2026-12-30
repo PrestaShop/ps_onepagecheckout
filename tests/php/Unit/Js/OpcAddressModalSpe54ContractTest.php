@@ -40,6 +40,22 @@ class OpcAddressModalSpe54ContractTest extends TestCase
         self::assertStringNotContainsString('window.confirm', $script);
     }
 
+    public function testTheCreateOptionRemembersTheSelectedAddressWhenItsRadioIsClickedDirectly(): void
+    {
+        $script = (string) file_get_contents(_PS_ROOT_DIR_ . '/modules/ps_onepagecheckout/views/js/opc-address-modal.js');
+        $handler = strpos($script, "\$(document).on('click', OPC_SELECTORS.opc.addressItem");
+        self::assertNotFalse($handler);
+
+        $remember = strpos($script, 'rememberSelectedSavedAddressBeforeCreate(', $handler);
+        $checkedGuard = strpos($script, "if (!\$radio.is(':checked')) {", $handler);
+
+        // The browser checks a radio before its click event: remembering only while it is unchecked misses that click.
+        self::assertNotFalse($remember);
+        self::assertNotFalse($checkedGuard);
+        self::assertLessThan($checkedGuard, $remember);
+        self::assertStringContainsString("}.selected`).first().attr('data-id-address')", $script);
+    }
+
     public function testModalCountryRefreshContract(): void
     {
         $script = (string) file_get_contents(_PS_ROOT_DIR_ . '/modules/ps_onepagecheckout/views/js/opc-address-modal.js');
