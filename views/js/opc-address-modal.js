@@ -727,6 +727,9 @@ function refreshModalFields($modal, countryId, addressValues) {
   return $.post(addressModalUrl, {
     id_country: String(countryId),
     address_type: getAddressTypeForModal($modal),
+    // Only the initial edit refresh needs the saved address. Later country
+    // changes preserve the user's in-progress values on the client.
+    id_address: addressValues ? String(addressValues.id_address || addressValues.id || '') : '',
   }).done((response) => {
     if (isStale()) {
       return;
@@ -756,8 +759,22 @@ function refreshModalFields($modal, countryId, addressValues) {
     // in-flight window are preserved (not overwritten by a snapshot taken before the request).
     const preservedFields = preserveAddressesSectionFields($container);
     $container.html(response.fields_html);
-    restoreAddressesSectionFields($container, preservedFields);
-    applyAddressValuesToContainer($container, addressValues, getEditedFieldNames(valuesBeforeRequest, preservedFields));
+
+    const editedFieldNames = getEditedFieldNames(valuesBeforeRequest, preservedFields);
+
+    if (addressValues) {
+      // Preserve only fields edited while the request was in flight,
+      // without overwriting server-side Extra Properties.
+      const editedFields = Object.fromEntries(
+        [...editedFieldNames].map((name) => [name, preservedFields[name]])
+      );
+
+      restoreAddressesSectionFields($container, editedFields);
+    } else {
+      restoreAddressesSectionFields($container, preservedFields);
+    }
+
+    applyAddressValuesToContainer($container, addressValues, editedFieldNames);
     setModalFieldsDisabled($modal, false);
     updateModalSaveState($modal);
   }).fail((jqXHR) => {
