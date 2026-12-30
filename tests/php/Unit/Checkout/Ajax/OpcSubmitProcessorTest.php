@@ -19,9 +19,15 @@ class OpcSubmitProcessorTest extends TestCase
     private \PaymentOptionsFinder|MockObject $paymentOptionsFinder;
     private \ConditionsToApproveFinder|MockObject $conditionsToApproveFinder;
     private OnePageCheckoutSubmitProcessor $processor;
+    /** @var array<string,mixed> */
+    private array $addressDefinition;
 
     protected function setUp(): void
     {
+        // The unit suite's Address stub declares no fields.
+        $this->addressDefinition = \Address::$definition;
+        \Address::$definition['fields'] = ['postcode' => []];
+
         $this->cart = $this->createMock(\Cart::class);
         $this->cart->method('isVirtualCart')->willReturn(false);
         $this->cart->method('getOrderTotal')->willReturn(10.0);
@@ -73,6 +79,11 @@ class OpcSubmitProcessorTest extends TestCase
             $this->paymentOptionsFinder,
             $this->conditionsToApproveFinder
         );
+    }
+
+    protected function tearDown(): void
+    {
+        \Address::$definition = $this->addressDefinition;
     }
 
     public function testProcessNormalizesMissingUseSameAddressFlag(): void
@@ -354,5 +365,114 @@ class OpcSubmitProcessorTest extends TestCase
                 'address1' => ['Address is invalid.'],
             ],
         ], $response['validation_errors']);
+    }
+
+    public function testProcessReplacesPostedAddressFieldsWithTheSelectedSavedAddresses(): void
+    {
+        $filled = [];
+        $this->opcForm->method('fillWith')->willReturnCallback(function (array $parameters) use (&$filled) {
+            $filled = $parameters;
+
+            return $this->opcForm;
+        });
+        $this->opcForm->method('validate')->willReturn(false);
+        $this->opcForm->method('getErrors')->willReturn(['firstname' => ['required']]);
+
+        $processor = $this->createProcessorOwningAddresses([
+            10 => $this->createSavedAddress('75001'),
+            11 => $this->createSavedAddress('69001'),
+        ]);
+        $processor->process($this->checkoutSession, [
+            'use_same_address' => '0',
+            'id_address_delivery' => '10',
+            'id_address_invoice' => '11',
+            'postcode' => '',
+            'invoice_postcode' => '',
+            'delivery_message' => 'Ring twice',
+            'somemodule_reference' => 'ABC',
+        ]);
+
+        self::assertSame('75001', $filled['postcode']);
+        self::assertSame('69001', $filled['invoice_postcode']);
+        self::assertSame('Ring twice', $filled['delivery_message']);
+        self::assertSame('ABC', $filled['somemodule_reference']);
+    }
+
+    public function testProcessLeavesTheInvoiceFieldsOutWhenTheDeliveryAddressIsUsedForBoth(): void
+    {
+        $filled = [];
+        $this->opcForm->method('fillWith')->willReturnCallback(function (array $parameters) use (&$filled) {
+            $filled = $parameters;
+
+            return $this->opcForm;
+        });
+        $this->opcForm->method('validate')->willReturn(false);
+        $this->opcForm->method('getErrors')->willReturn(['firstname' => ['required']]);
+
+        $this->createProcessorOwningAddresses([10 => $this->createSavedAddress('75001')])->process($this->checkoutSession, [
+            'use_same_address' => '1',
+            'id_address_delivery' => '10',
+            'id_address_invoice' => '10',
+        ]);
+
+        self::assertSame('75001', $filled['postcode']);
+        self::assertArrayNotHasKey('invoice_postcode', $filled);
+    }
+
+    public function testProcessKeepsPostedAddressFieldsWhenTheSelectedAddressIsNotOwned(): void
+    {
+        $filled = [];
+        $this->opcForm->method('fillWith')->willReturnCallback(function (array $parameters) use (&$filled) {
+            $filled = $parameters;
+
+            return $this->opcForm;
+        });
+        $this->opcForm->method('validate')->willReturn(false);
+        $this->opcForm->method('getErrors')->willReturn(['firstname' => ['required']]);
+
+        $this->createProcessorOwningAddresses([])->process($this->checkoutSession, [
+            'use_same_address' => '0',
+            'id_address_delivery' => '10',
+            'id_address_invoice' => '11',
+            'postcode' => 'typed',
+            'invoice_postcode' => '',
+        ]);
+
+        self::assertSame('typed', $filled['postcode']);
+        self::assertSame('', $filled['invoice_postcode']);
+    }
+
+    /**
+     * @param array<int,\Address> $ownedAddresses
+     */
+    private function createProcessorOwningAddresses(array $ownedAddresses): OnePageCheckoutSubmitProcessor
+    {
+        $processor = $this->getMockBuilder(OnePageCheckoutSubmitProcessor::class)
+            ->setConstructorArgs([
+                $this->context,
+                $this->createMock(TranslatorInterface::class),
+                $this->opcForm,
+                $this->paymentOptionsFinder,
+                $this->conditionsToApproveFinder,
+            ])
+            ->onlyMethods(['findOwnedAddress'])
+            ->getMock()
+        ;
+        $processor->method('findOwnedAddress')->willReturnCallback(
+            static fn (int $addressId): ?\Address => $ownedAddresses[$addressId] ?? null
+        );
+        $this->checkoutSession->method('getDeliveryOptions')->willReturn([]);
+        $this->paymentOptionsFinder->method('present')->willReturn([]);
+        $this->conditionsToApproveFinder->method('getConditionsToApproveForTemplate')->willReturn([]);
+
+        return $processor;
+    }
+
+    private function createSavedAddress(string $postcode): \Address
+    {
+        $address = $this->createMock(\Address::class);
+        $address->postcode = $postcode;
+
+        return $address;
     }
 }

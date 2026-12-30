@@ -54,9 +54,9 @@ class OnePageCheckoutSubmitProcessor
     public function process(\CheckoutSession $checkoutSession, array $requestParameters): array
     {
         $this->validationErrors = [];
-        $normalizedRequestParameters = $this->normalizeSubmittedRequestParameters($requestParameters);
-
-        $this->hydrateOpcFromSubmittedAddresses($normalizedRequestParameters);
+        $normalizedRequestParameters = $this->applySelectedSavedAddresses(
+            $this->normalizeSubmittedRequestParameters($requestParameters)
+        );
 
         $validationResult = $this->validateAllSections($checkoutSession, $normalizedRequestParameters);
         if (!$this->isAllSectionsValid($validationResult)) {
@@ -93,15 +93,32 @@ class OnePageCheckoutSubmitProcessor
     }
 
     /**
+     * A selected saved address is what the order will use, so it is also what gets validated: the
+     * page posts its hidden inline forms too, and their empty or stale values must not replace it.
+     *
      * @param array<string,mixed> $requestParameters
+     *
+     * @return array<string,mixed>
      */
-    private function hydrateOpcFromSubmittedAddresses(array $requestParameters): void
+    private function applySelectedSavedAddresses(array $requestParameters): array
     {
-        $deliveryAddressId = (int) ($requestParameters['id_address_delivery'] ?? 0);
-        $invoiceAddressId = (int) ($requestParameters['id_address_invoice'] ?? 0);
-        $customerId = (int) ($this->context->customer->id ?? 0);
+        $addressIdFields = ['' => 'id_address_delivery'];
+        if (empty($requestParameters['use_same_address'])) {
+            $addressIdFields['invoice_'] = 'id_address_invoice';
+        }
 
-        $this->fillOpcFormFromResolvedAddresses($deliveryAddressId, $invoiceAddressId, $customerId);
+        foreach ($addressIdFields as $prefix => $idFieldName) {
+            $address = $this->findOwnedAddress((int) ($requestParameters[$idFieldName] ?? 0));
+            if (!$address) {
+                continue;
+            }
+
+            foreach (array_keys(\Address::$definition['fields']) as $fieldName) {
+                $requestParameters[$prefix . $fieldName] = $address->{$fieldName};
+            }
+        }
+
+        return $requestParameters;
     }
 
     /**
@@ -439,7 +456,7 @@ class OnePageCheckoutSubmitProcessor
         foreach (['id_address_delivery', 'id_address_invoice'] as $fieldName) {
             $addressId = (int) ($submittedValues[$fieldName] ?? 0);
 
-            if ($addressId <= 0 || !$this->isOwnedPersistableAddressId($addressId)) {
+            if (!$this->findOwnedAddress($addressId)) {
                 unset($submittedValues[$fieldName]);
             }
         }
@@ -447,16 +464,16 @@ class OnePageCheckoutSubmitProcessor
         return $submittedValues;
     }
 
-    private function isOwnedPersistableAddressId(int $addressId): bool
+    protected function findOwnedAddress(int $addressId): ?\Address
     {
         $customerId = (int) ($this->context->customer->id ?? 0);
         if ($addressId <= 0 || $customerId <= 0 || !\Customer::customerHasAddress($customerId, $addressId)) {
-            return false;
+            return null;
         }
 
         $address = new \Address($addressId, (int) ($this->context->language->id ?? 0));
 
-        return \Validate::isLoadedObject($address) && (int) $address->deleted === 0;
+        return \Validate::isLoadedObject($address) && (int) $address->deleted === 0 ? $address : null;
     }
 
     private function getSelectedPaymentModule(): string
@@ -466,38 +483,5 @@ class OnePageCheckoutSubmitProcessor
         }
 
         return (string) ($this->context->cookie->__get('opc_selected_payment_module') ?: '');
-    }
-
-    private function fillOpcFormFromResolvedAddresses(int $deliveryAddressId, int $invoiceAddressId, ?int $customerId = null): void
-    {
-        if ($deliveryAddressId <= 0 && $invoiceAddressId <= 0) {
-            return;
-        }
-
-        $languageId = (int) $this->context->language->id;
-        $deliveryAddress = $this->resolveAddressForHydration($deliveryAddressId, $languageId, $customerId);
-        $invoiceAddress = null;
-
-        if ($invoiceAddressId > 0 && $invoiceAddressId !== $deliveryAddressId) {
-            $invoiceAddress = $this->resolveAddressForHydration($invoiceAddressId, $languageId, $customerId);
-        }
-
-        if ($deliveryAddress || $invoiceAddress) {
-            $this->opcForm->fillFromAddresses($deliveryAddress, $invoiceAddress);
-        }
-    }
-
-    private function resolveAddressForHydration(int $addressId, int $languageId, ?int $customerId = null): ?\Address
-    {
-        if (
-            $addressId <= 0
-            || ($customerId !== null && ($customerId <= 0 || !\Customer::customerHasAddress($customerId, $addressId)))
-        ) {
-            return null;
-        }
-
-        $address = new \Address($addressId, $languageId);
-
-        return \Validate::isLoadedObject($address) ? $address : null;
     }
 }
