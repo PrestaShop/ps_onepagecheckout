@@ -10,6 +10,7 @@ declare(strict_types=1);
 namespace Tests\Integration\Checkout;
 
 use PHPUnit\Framework\TestCase;
+use PrestaShop\Module\PsOnePageCheckout\Checkout\Ajax\Submit\OnePageCheckoutSubmitProcessor;
 use PrestaShop\Module\PsOnePageCheckout\Form\OnePageCheckoutForm;
 use PrestaShop\Module\PsOnePageCheckout\Form\OnePageCheckoutFormatter;
 use PrestaShop\PrestaShop\Core\Crypto\Hashing;
@@ -149,6 +150,149 @@ class OnePageCheckoutFormSubmitIntegrationTest extends TestCase
         self::assertSame(0, (int) $submitted->deleted, 'the submitted delivery address must not be soft-deleted');
     }
 
+    public function testFinalSubmitValidatesSavedAddressesInsteadOfTheHiddenInlineFields(): void
+    {
+        $customer = $this->createRegisteredCustomer();
+        $delivery = $this->createAddress($customer, 'Delivery', '1 rue Livraison', 'Lyon', '69001');
+        $invoice = $this->createAddress($customer, 'Invoice', '3 rue Facture', 'Lille', '59000');
+        $cart = $this->createCart($customer, (int) $delivery->id, (int) $invoice->id);
+        $context = $this->createCheckoutContext($customer, $cart);
+
+        $result = $this->processFinalSubmit($context, $this->savedSelectionParams((int) $delivery->id, (int) $invoice->id));
+
+        self::assertSame([], $result['validation_errors']);
+        self::assertTrue($result['success']);
+        self::assertSame((int) $delivery->id, (int) $cart->id_address_delivery);
+        self::assertSame((int) $invoice->id, (int) $cart->id_address_invoice);
+        self::assertSame('3 rue Facture', (new \Address((int) $invoice->id))->address1, 'the saved invoice address must be left as it is');
+    }
+
+    public function testFinalSubmitAcceptsTheSameSavedAddressForBothWithTheSameAddressBoxUnchecked(): void
+    {
+        $customer = $this->createRegisteredCustomer();
+        $address = $this->createAddress($customer, 'Home', '1 rue Livraison', 'Lyon', '69001');
+        $cart = $this->createCart($customer, (int) $address->id, (int) $address->id);
+        $context = $this->createCheckoutContext($customer, $cart);
+
+        $result = $this->processFinalSubmit($context, $this->savedSelectionParams((int) $address->id, (int) $address->id));
+
+        self::assertSame([], $result['validation_errors']);
+        self::assertSame((int) $address->id, (int) $cart->id_address_invoice);
+    }
+
+    public function testFinalSubmitRefusesAnIncompleteSavedAddressWhateverTheHiddenFieldsHold(): void
+    {
+        $customer = $this->createRegisteredCustomer();
+        $delivery = $this->createAddress($customer, 'Delivery', '1 rue Livraison', 'Lyon', '69001');
+        $invoice = $this->createAddress($customer, 'Invoice', '3 rue Facture', 'Lille', '59000');
+        \Db::getInstance()->update('address', ['city' => ''], 'id_address = ' . (int) $invoice->id);
+        $cart = $this->createCart($customer, (int) $delivery->id, (int) $invoice->id);
+        $context = $this->createCheckoutContext($customer, $cart);
+
+        $params = $this->savedSelectionParams((int) $delivery->id, (int) $invoice->id);
+        // Valid typed values everywhere: they must not stand in for what the saved address lacks.
+        foreach (['', 'invoice_'] as $prefix) {
+            $params[$prefix . 'firstname'] = $params[$prefix . 'lastname'] = 'Customer';
+            $params[$prefix . 'address1'] = '9 avenue Facture';
+            $params[$prefix . 'city'] = 'Nice';
+            $params[$prefix . 'postcode'] = '06000';
+        }
+
+        $result = $this->processFinalSubmit($context, $params);
+
+        self::assertFalse($result['success']);
+        self::assertArrayHasKey('invoice_city', array_filter($result['form_errors']));
+        // What is kept for the next page load is the saved address, not the posted stand-ins.
+        self::assertSame((string) $invoice->id, $result['submitted_values']['id_address_invoice']);
+        self::assertSame('', $result['submitted_values']['invoice_city']);
+    }
+
+    public function testFinalSubmitStillValidatesTheTypedFieldsForAnAddressOfAnotherCustomer(): void
+    {
+        $customer = $this->createRegisteredCustomer();
+        $delivery = $this->createAddress($customer, 'Delivery', '1 rue Livraison', 'Lyon', '69001');
+        $foreign = $this->createAddress($this->createRegisteredCustomer(), 'Foreign', '5 rue Autre', 'Nice', '06000');
+        $cart = $this->createCart($customer, (int) $delivery->id, (int) $delivery->id);
+        $context = $this->createCheckoutContext($customer, $cart);
+
+        $params = $this->savedSelectionParams((int) $delivery->id, (int) $foreign->id);
+        $params['postcode'] = $params['invoice_postcode'] = '06000';
+        $params['firstname'] = $params['lastname'] = 'Customer';
+        $params['address1'] = '1 rue Livraison';
+        $params['city'] = 'Lyon';
+
+        $result = $this->processFinalSubmit($context, $params);
+
+        self::assertFalse($result['success']);
+        self::assertArrayHasKey('invoice_address1', array_filter($result['form_errors']));
+    }
+
+    /**
+     * What the page posts for a saved selection: the ids plus the empty hidden inline forms.
+     *
+     * @return array<string,string>
+     */
+    private function savedSelectionParams(int $deliveryId, int $invoiceId): array
+    {
+        $params = [
+            'id_address_delivery' => (string) $deliveryId,
+            'id_address_invoice' => (string) $invoiceId,
+            'use_same_address' => '0',
+            'delivery_option' => '1,',
+        ];
+        foreach (['', 'invoice_'] as $prefix) {
+            foreach (['firstname', 'lastname', 'address1', 'city', 'postcode'] as $field) {
+                $params[$prefix . $field] = '';
+            }
+        }
+
+        return $params;
+    }
+
+    /**
+     * @param array<string,string> $params
+     *
+     * @return array<string,mixed>
+     */
+    private function processFinalSubmit(\Context $context, array $params): array
+    {
+        $_POST = $params;
+        $_GET = [];
+
+        // The cart total needs the Symfony container, which this suite does not boot.
+        $totalledCart = $this->createMock(\Cart::class);
+        $totalledCart->method('getOrderTotal')->willReturn(10.0);
+
+        $checkoutSession = $this->createMock(\CheckoutSession::class);
+        $checkoutSession->method('getCart')->willReturn($totalledCart);
+        $checkoutSession->method('getCustomer')->willReturn($context->customer);
+        $checkoutSession->method('getDeliveryOptions')->willReturn(['1,' => ['is_module' => false]]);
+        $checkoutSession->method('setIdAddressDelivery')->willReturnCallback(static function ($id) use ($context): void {
+            $context->cart->id_address_delivery = (int) $id;
+        });
+        $checkoutSession->method('setIdAddressInvoice')->willReturnCallback(static function ($id) use ($context): void {
+            $context->cart->id_address_invoice = (int) $id;
+        });
+
+        $paymentOptionsFinder = $this->createMock(\PaymentOptionsFinder::class);
+        $paymentOptionsFinder->method('present')->willReturn([]);
+        $conditionsToApproveFinder = $this->createMock(\ConditionsToApproveFinder::class);
+        $conditionsToApproveFinder->method('getConditionsToApproveForTemplate')->willReturn([]);
+
+        $translator = $this->createMock(TranslatorInterface::class);
+        $translator->method('trans')->willReturnArgument(0);
+
+        $processor = new OnePageCheckoutSubmitProcessor(
+            $context,
+            $translator,
+            $this->createForm($context),
+            $paymentOptionsFinder,
+            $conditionsToApproveFinder
+        );
+
+        return $processor->process($checkoutSession, $params + ['email' => $context->customer->email]);
+    }
+
     /**
      * @param array<string,string> $overrides
      *
@@ -261,6 +405,7 @@ class OnePageCheckoutFormSubmitIntegrationTest extends TestCase
         $address->city = $city;
         $address->postcode = $postcode;
         $address->id_country = (int) \Configuration::get('PS_COUNTRY_DEFAULT');
+        $address->id_state = (int) ($this->stateParams((int) $address->id_country, '')['id_state'] ?? 0);
         self::assertTrue($address->save());
 
         return $address;

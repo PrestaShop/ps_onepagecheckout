@@ -13,6 +13,7 @@ import {
   refreshAfterBillingAddressChange,
   refreshAfterVirtualDeliveryAddressChange,
 } from './runtime/address/opc-address-request';
+import {releaseSameAddressDisabling} from './runtime/address/opc-same-address-state.mjs';
 import {clearEditedFieldErrors, getFieldErrors, renderFieldErrors} from './runtime/form/opc-field-errors';
 
 /**
@@ -206,10 +207,7 @@ function syncBillingSectionConstraints(addressContainer, useSameAddress) {
       return;
     }
 
-    if ($field.attr(DISABLED_BY_SAME_ADDRESS_ATTRIBUTE) === '1') {
-      $field.prop('disabled', false);
-      $field.removeAttr(DISABLED_BY_SAME_ADDRESS_ATTRIBUTE);
-    }
+    releaseSameAddressDisabling(field, DISABLED_BY_SAME_ADDRESS_ATTRIBUTE, BILLING_FIELDS_SELECTOR);
   });
 }
 
